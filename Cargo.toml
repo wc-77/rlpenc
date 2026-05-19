@@ -1,0 +1,17 @@
+[package]
+name = "rlpenc"
+version = "0.1.0"
+edition = "2021"
+authors = ["wc-77"]
+license = "MIT"
+description = "RLP encoder for nested hex byte arrays"
+
+[lib]
+name = "rlpenc"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rlpenc"
+path = "src/main.rs"
+
+[dependencies]
