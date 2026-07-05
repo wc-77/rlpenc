@@ -1,15 +1,59 @@
-use std::io::{self, BufRead, Write};
+use std::fs::File;
+use std::io::{self, BufRead, BufReader, Write};
 use std::process::ExitCode;
 
 use rlpenc::rlp;
 
+const USAGE: &str = "\
+rlpenc - encode nested hex byte arrays as RLP
+
+usage:
+  rlpenc 0x01,0x02,0x03
+  rlpenc '[0x636174,[0x01]]'
+  rlpenc --file inputs.txt
+  rlpenc < inputs.txt
+
+input:
+  tokens are hex bytes, commas separate items and brackets nest lists
+  lines read from stdin or --file skip blanks and lines starting with #";
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() {
-        return run_reader(io::stdin().lock());
+    let mut args = std::env::args().skip(1);
+    let first = match args.next() {
+        Some(value) => value,
+        None => return run_reader(io::stdin().lock()),
+    };
+    match first.as_str() {
+        "-h" | "--help" => {
+            println!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        "--file" => match args.next() {
+            Some(path) => match File::open(&path) {
+                Ok(file) => run_reader(BufReader::new(file)),
+                Err(err) => {
+                    eprintln!("cannot open {path}: {err}");
+                    ExitCode::from(1)
+                }
+            },
+            None => {
+                eprintln!("--file needs a path");
+                ExitCode::from(2)
+            }
+        },
+        _ => {
+            let mut expr = first;
+            for extra in args {
+                expr.push(',');
+                expr.push_str(&extra);
+            }
+            run_expr(&expr)
+        }
     }
-    let expr = args.join(",");
-    match rlp::parse(&expr) {
+}
+
+fn run_expr(expr: &str) -> ExitCode {
+    match rlp::parse(expr) {
         Ok(item) => {
             println!("{}", rlp::to_hex(&item.encode()));
             ExitCode::SUCCESS
